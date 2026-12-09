@@ -1,0 +1,6 @@
+/target/
+/.pukey_mm/
+/save_backup/
+/mods/00_UE4SS/
+*.zip
+*.log

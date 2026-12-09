@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-win64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test
+        run: cargo test
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Package zip
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $stage = "dist/pukey-mm-$tag-win64"
+          New-Item -ItemType Directory -Force "$stage/mods" | Out-Null
+          Copy-Item "target/release/pukey-mm.exe" "$stage/"
+          Copy-Item "sync_mods.bat" "$stage/"
+          Copy-Item "README.md" "$stage/"
+          Copy-Item -Recurse "docs" "$stage/docs"
+          Copy-Item -Recurse "pukey_api" "$stage/pukey_api"
+          Copy-Item -Recurse "mods/02_NoHandLimit" "$stage/mods/02_NoHandLimit"
+          Compress-Archive -Path "$stage/*" -DestinationPath "pukey-mm-$tag-win64.zip" -Force
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: pukey-mm-*.zip
+          generate_release_notes: true
