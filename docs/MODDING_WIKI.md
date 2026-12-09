@@ -180,7 +180,8 @@ In-game animations and cutscenes use Unreal Media Players backed by `.mp4` `File
 
 - Hand limit: `BaseHandLimit` sets the base cap; `GetHandLimit` returns the effective cap (`GetBaseHandLimit` + `GetHandLimitBonus`); `Text_HandLimit` is the HUD label showing it.
 - Coins: `CurrentCoins` and `MaxCoins` store the player's coins; `GetCoin`, `SetCoin`, and `AddCoin` read or mutate them; `GetRoundCoinGainedMultiplier` and `GetTrickUseCoinCost` control round payouts and trick costs.
-- Alcohol: `CurrentAlcohol`, `CurrentAlcoholMax`, `MaxAlcoholMax`, and `PlayerAlcohol` track intoxication; `GetAlcohol`, `GetAlcoholMax`, `GetAlcoholPercent`, `GetBaseAlcoholMax`, `SetAlcoholMax`, `SetCurrentAlcohol`, `AddAlcoholMax`, and `AddCurrentAlcohol` read or modify them.
+- Alcohol: `CurrentAlcohol`, `CurrentAlcoholMax`, `MaxAlcoholMax`, `PersistentAlcoholMaxBonus`, and `PlayerAlcohol` track intoxication and persistent max-alcohol bonuses; `GetAlcohol`, `GetAlcoholMax`, `GetAlcoholPercent`, `GetBaseAlcoholMax`, `SetAlcoholMax`, `SetCurrentAlcohol`, `AddAlcoholMax`, and `AddCurrentAlcohol` read or modify them.
+- LP (Life Points) and snapshots: `CurrentLP` and `CurrentMaxLP` track player LP; `SaveSnapshotKeepAlive` and `RetryFromSearchSnapshot` handle retry/snapshot state when moving between search mode and matches.
 
 ## 7. Debugging and game updates
 
