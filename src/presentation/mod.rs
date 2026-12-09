@@ -121,9 +121,11 @@ where
         println!();
         println!("  1. Sync mods and launch game");
         println!("  2. Sync mods only");
-        println!("  3. Show mods and status");
-        println!("  4. Purge (return to vanilla)");
-        println!("  5. Create a new Lua mod template");
+        println!("  3. Toggle a mod ON / OFF");
+        println!("  4. Open mods folder in Explorer");
+        println!("  5. Show mods and status");
+        println!("  6. Purge (return to vanilla)");
+        println!("  7. Create a new Lua mod template");
         println!("  0. Exit");
         print!("\nSelect [1]: ");
         io::stdout().flush()?;
@@ -142,9 +144,23 @@ where
                 dry_run: false,
                 launch: false,
             }),
-            "3" => Some(Commands::Status),
-            "4" => Some(Commands::Purge),
-            "5" => {
+            "3" => {
+                if let Err(err) = toggle_mod_interactive(&mods_dir) {
+                    eprintln!("Error: {err}");
+                }
+                continue;
+            }
+            "4" => {
+                #[cfg(target_os = "windows")]
+                {
+                    let _ = Command::new("explorer").arg(&mods_dir).spawn();
+                }
+                println!("Opened {}", mods_dir.display());
+                continue;
+            }
+            "5" => Some(Commands::Status),
+            "6" => Some(Commands::Purge),
+            "7" => {
                 print!("New mod folder name (e.g. 10_MyMod): ");
                 io::stdout().flush()?;
                 let mut name = String::new();
@@ -172,6 +188,56 @@ where
             }
         }
     }
+    Ok(())
+}
+
+fn toggle_mod_interactive(mods_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let mut dirs: Vec<PathBuf> = fs::read_dir(mods_dir)?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    dirs.sort_by(|a, b| {
+        a.file_name()
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+            .cmp(&b.file_name().unwrap_or_default().to_ascii_lowercase())
+    });
+
+    if dirs.is_empty() {
+        println!("No mod folders found in {}.", mods_dir.display());
+        return Ok(());
+    }
+
+    println!();
+    for (i, d) in dirs.iter().enumerate() {
+        let name = d.file_name().unwrap_or_default().to_string_lossy();
+        let state = if name.starts_with('_') || name.starts_with('.') {
+            "OFF"
+        } else {
+            "ON "
+        };
+        println!("  {}. [{}] {}", i + 1, state, name);
+    }
+    print!("\nEnter mod number to toggle (0 to cancel): ");
+    io::stdout().flush()?;
+    let mut pick = String::new();
+    io::stdin().read_line(&mut pick)?;
+    let idx: usize = match pick.trim().parse::<usize>() {
+        Ok(n) if n >= 1 && n <= dirs.len() => n - 1,
+        _ => return Ok(()),
+    };
+
+    let target = &dirs[idx];
+    let name = target.file_name().unwrap_or_default().to_string_lossy().to_string();
+    let new_name = if let Some(stripped) = name.strip_prefix('_') {
+        stripped.to_string()
+    } else {
+        format!("_{name}")
+    };
+    let dest = mods_dir.join(&new_name);
+    fs::rename(target, &dest)?;
+    println!("Renamed {name} -> {new_name}. Run option 1 or 2 to apply.");
     Ok(())
 }
 
@@ -204,6 +270,18 @@ where
             } else {
                 cwd.join(mods_dir_arg)
             };
+            // Auto-install bundled PukeyAPI.lua into UE4SS shared/ if present
+            let bundled_api = cwd.join("pukey_api").join("PukeyAPI.lua");
+            let ue4ss_shared = mods_dir
+                .join("00_UE4SS")
+                .join("ue4ss")
+                .join("Mods")
+                .join("shared")
+                .join("PukeyAPI");
+            if !dry_run && bundled_api.exists() && mods_dir.join("00_UE4SS").is_dir() {
+                let _ = fs::create_dir_all(&ue4ss_shared);
+                let _ = fs::copy(&bundled_api, ue4ss_shared.join("PukeyAPI.lua"));
+            }
             let result = service.sync_folder(&mods_dir, dry_run)?;
             let prefix = if result.dry_run { "[DRY-RUN] " } else { "" };
             println!("{prefix}Synced from: {}", mods_dir.display());
