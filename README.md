@@ -24,6 +24,14 @@ Drop extracted mod folders into `mods/`, run `pukey-mm.exe sync`, and launch the
 
 Prefix a mod folder with `_` (such as `_02_NoHandLimit`) to disable it without deleting it.
 
+## Examples
+
+Copy any folder from [examples/](examples/) into `mods/` and run `.\pukey-mm.exe sync`:
+
+- `examples/02_NoHandLimit`: raises the card hand limit to 999
+- `examples/03_HotkeyStats`: F6 sets max alcohol to 999, F8 sets coins to 9999
+- `examples/04_SharpenGraphics`: simple `Engine.ini` sharpening tweak
+
 ## Making mods
 
 Run `pukey-mm.exe init-mod MyMod` to create a template, then check [docs/MODDING_WIKI.md](docs/MODDING_WIKI.md) for the `PukeyAPI` reference, game classes, and asset packaging notes.
