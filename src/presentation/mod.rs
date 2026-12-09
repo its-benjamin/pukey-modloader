@@ -1,5 +1,6 @@
 use std::fs;
-use std::path::PathBuf;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -27,7 +28,7 @@ pub struct Cli {
     pub game_dir: Option<PathBuf>,
 
     #[command(subcommand)]
-    pub command: Commands,
+    pub command: Option<Commands>,
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug)]
@@ -76,21 +77,132 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         ManagedIniMerger,
     );
 
-    match cli.command {
+    let command = match cli.command {
+        Some(cmd) => cmd,
+        None => {
+            return run_interactive_menu(&service, &cwd, &cli.mods_dir);
+        }
+    };
+
+    execute_command(&service, &cwd, &cli.mods_dir, cli.game_dir.as_deref(), command)
+}
+
+fn run_interactive_menu<F, S, D, I>(
+    service: &ModHandlerService<F, S, D, I>,
+    cwd: &Path,
+    mods_dir_arg: &Path,
+) -> Result<(), Box<dyn std::error::Error>>
+where
+    F: crate::application::FileSystem,
+    S: crate::application::StateStore,
+    D: crate::application::GameDetector,
+    I: crate::application::IniMerger,
+{
+    let mods_dir = if mods_dir_arg.is_absolute() {
+        mods_dir_arg.to_path_buf()
+    } else {
+        cwd.join(mods_dir_arg)
+    };
+    fs::create_dir_all(&mods_dir)?;
+
+    loop {
+        println!();
+        println!("=== pukey-modloader ===");
+        match service.get_state() {
+            Ok(st) if st.profile.is_some() => {
+                println!("Game: {}", st.profile.unwrap().install_dir);
+            }
+            _ => match service.detect_game(None) {
+                Ok(p) => println!("Game: {}", p.install_dir),
+                Err(_) => println!("Game: not found (run with --game-dir <path>)"),
+            },
+        }
+        println!("Mods folder: {}", mods_dir.display());
+        println!();
+        println!("  1. Sync mods and launch game");
+        println!("  2. Sync mods only");
+        println!("  3. Show mods and status");
+        println!("  4. Purge (return to vanilla)");
+        println!("  5. Create a new Lua mod template");
+        println!("  0. Exit");
+        print!("\nSelect [1]: ");
+        io::stdout().flush()?;
+
+        let mut input = String::new();
+        if io::stdin().read_line(&mut input)? == 0 {
+            break;
+        }
+        let choice = input.trim();
+        let cmd = match choice {
+            "" | "1" => Some(Commands::Sync {
+                dry_run: false,
+                launch: true,
+            }),
+            "2" => Some(Commands::Sync {
+                dry_run: false,
+                launch: false,
+            }),
+            "3" => Some(Commands::Status),
+            "4" => Some(Commands::Purge),
+            "5" => {
+                print!("New mod folder name (e.g. 10_MyMod): ");
+                io::stdout().flush()?;
+                let mut name = String::new();
+                io::stdin().read_line(&mut name)?;
+                let trimmed = name.trim();
+                if trimmed.is_empty() {
+                    println!("Cancelled.");
+                    continue;
+                }
+                Some(Commands::InitMod {
+                    name: trimmed.to_string(),
+                    kind: ModTemplateKind::Lua,
+                })
+            }
+            "0" | "q" | "quit" => break,
+            _ => {
+                println!("Unknown option: {choice}");
+                continue;
+            }
+        };
+
+        if let Some(c) = cmd {
+            if let Err(err) = execute_command(service, cwd, mods_dir_arg, None, c) {
+                eprintln!("Error: {err}");
+            }
+        }
+    }
+    Ok(())
+}
+
+fn execute_command<F, S, D, I>(
+    service: &ModHandlerService<F, S, D, I>,
+    cwd: &Path,
+    mods_dir_arg: &Path,
+    game_dir: Option<&Path>,
+    command: Commands,
+) -> Result<(), Box<dyn std::error::Error>>
+where
+    F: crate::application::FileSystem,
+    S: crate::application::StateStore,
+    D: crate::application::GameDetector,
+    I: crate::application::IniMerger,
+{
+    match command {
         Commands::Detect => {
-            let profile = service.detect_game(cli.game_dir.as_deref())?;
+            let profile = service.detect_game(game_dir)?;
             println!("Detected: {}", profile.game_name);
             println!("  Install : {}", profile.install_dir);
             println!("  AppData : {}", profile.appdata_config_dir);
         }
         Commands::Sync { dry_run, launch } => {
-            if let Some(dir) = cli.game_dir.as_deref() {
+            if let Some(dir) = game_dir {
                 service.detect_game(Some(dir))?;
             }
-            let mods_dir = if cli.mods_dir.is_absolute() {
-                cli.mods_dir
+            let mods_dir = if mods_dir_arg.is_absolute() {
+                mods_dir_arg.to_path_buf()
             } else {
-                cwd.join(cli.mods_dir)
+                cwd.join(mods_dir_arg)
             };
             let result = service.sync_folder(&mods_dir, dry_run)?;
             let prefix = if result.dry_run { "[DRY-RUN] " } else { "" };
@@ -163,10 +275,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             println!("Purged {removed} deployed file(s) and rolled back managed INI blocks.");
         }
         Commands::InitMod { name, kind } => {
-            let mods_dir = if cli.mods_dir.is_absolute() {
-                cli.mods_dir
+            let mods_dir = if mods_dir_arg.is_absolute() {
+                mods_dir_arg.to_path_buf()
             } else {
-                cwd.join(cli.mods_dir)
+                cwd.join(mods_dir_arg)
             };
             let mod_dir = mods_dir.join(&name);
             if mod_dir.exists() {
