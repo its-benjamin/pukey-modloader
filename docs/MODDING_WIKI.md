@@ -1,118 +1,82 @@
-# PUKEY GODDESS SHOT TRICK — Modding Wiki
+# PUKEY GODDESS SHOT TRICK Modding Wiki
 
-This guide explains how to create and share mods for **PUKEY GODDESS SHOT TRICK** (Unreal Engine 5.8, internal project `Bacchus`) using **`pukey-mm.exe`** and **`PukeyAPI`**.
+Reference for creating mods for PUKEY GODDESS SHOT TRICK (internal project name `Bacchus`) with `pukey-mm.exe` and `PukeyAPI`.
 
----
+## Mod layout
 
-## 1. How Mods Are Installed (`pukey-mm.exe`)
+Put extracted mod folders inside `mods/` next to `pukey-mm.exe`, then run `.\pukey-mm.exe sync`. Each folder is routed by its contents:
 
-Players drop extracted mod folders into `mods/` next to `pukey-mm.exe` and run:
-
-```powershell
-.\pukey-mm.exe sync --launch
-```
-
-`pukey-mm.exe` automatically detects each folder's type and injects it cleanly:
-
-| Mod Type | Required Files | Where `pukey-mm` Injects It |
+| Mod type | Expected files | Target path |
 | :--- | :--- | :--- |
-| **UE4SS Framework** | `dwmapi.dll` + `ue4ss/` | `PUKEY_GODDESS_SHOT_TRICK/Binaries/Win64/` |
-| **UE4SS Lua Mod** | `Scripts/main.lua` | `PUKEY_GODDESS_SHOT_TRICK/Binaries/Win64/ue4ss/Mods/<ModName>/` |
-| **UE4SS C++ Mod** | `dlls/main.dll` | `PUKEY_GODDESS_SHOT_TRICK/Binaries/Win64/ue4ss/Mods/<ModName>/` |
-| **IoStore Asset Mod** | `.pak` + `.utoc` + `.ucas` | `PUKEY_GODDESS_SHOT_TRICK/Content/Paks/~mods/` (auto-prefixed `001_..._P`) |
-| **Blueprint LogicMod** | `.pak`/`.utoc`/`.ucas` + `ue4sslogicmod.info` | `PUKEY_GODDESS_SHOT_TRICK/Content/Paks/LogicMods/` |
-| **INI Tweak** | `Engine.ini` / `GameUserSettings.ini` | `%LOCALAPPDATA%\PUKEY_GODDESS_SHOT_TRICK\Saved\Config\Windows\` |
+| UE4SS framework | `dwmapi.dll` + `ue4ss/` | `PUKEY_GODDESS_SHOT_TRICK/Binaries/Win64/` |
+| UE4SS Lua mod | `Scripts/main.lua` | `PUKEY_GODDESS_SHOT_TRICK/Binaries/Win64/ue4ss/Mods/<ModName>/` |
+| UE4SS C++ mod | `dlls/main.dll` | `PUKEY_GODDESS_SHOT_TRICK/Binaries/Win64/ue4ss/Mods/<ModName>/` |
+| UE4SS signatures | `UE4SS_Signatures/*.lua` | `PUKEY_GODDESS_SHOT_TRICK/Binaries/Win64/ue4ss/UE4SS_Signatures/` |
+| Asset mod | `.pak` + `.utoc` + `.ucas` | `PUKEY_GODDESS_SHOT_TRICK/Content/Paks/~mods/` (prefixed `001_..._P`) |
+| Blueprint LogicMod | `.pak`/`.utoc`/`.ucas` + `ue4sslogicmod.info` | `PUKEY_GODDESS_SHOT_TRICK/Content/Paks/LogicMods/` |
+| INI tweak | `Engine.ini` or `GameUserSettings.ini` | `%LOCALAPPDATA%\PUKEY_GODDESS_SHOT_TRICK\Saved\Config\Windows\` |
 
-* **Load order:** Alphabetical by folder name (`00_UE4SS`, `01_PukeyAPI`, `02_MyMod`).
-* **Disable without deleting:** Prefix the folder with `_` (e.g., `_02_NoHandLimit`).
-* **Clean uninstall:** Run `.\pukey-mm.exe purge`.
+Folders load in alphabetical order (`00_UE4SS`, `02_MyMod`). Prefix a folder with `_` to disable it without deleting it. Run `.\pukey-mm.exe purge` to remove all deployed files and roll back managed INI blocks.
 
----
+## Writing a Lua mod with PukeyAPI
 
-## 2. Writing a Gameplay Mod with `PukeyAPI`
+Copy `pukey_api/PukeyAPI.lua` into `mods/00_UE4SS/ue4ss/Mods/shared/PukeyAPI/PukeyAPI.lua` so any Lua mod can load it with `require("PukeyAPI")`.
 
-`01_PukeyAPI` provides a shared, Steamodded-inspired Lua helper so you don't have to write raw UE4SS boilerplate (`ExecuteInGameThread`, `IsValid`, `pcall`, etc.).
-
-### Minimal Example (`mods/02_MyMod/Scripts/main.lua`)
+Example (`mods/02_MyMod/Scripts/main.lua`):
 
 ```lua
-local function init()
-    local Pukey = _G.PukeyAPI
-    if not Pukey then return false end
+local Pukey = require("PukeyAPI")
 
-    Pukey.register_mod({
-        id = "MyMod",
-        name = "My Custom Mod",
-        version = "1.0.0",
-        author = "YourName",
-    })
+Pukey.register_mod({
+    id = "MyMod",
+    name = "My Mod",
+    version = "0.1.0",
+    author = "YourName",
+})
 
-    -- Example: set unlimited hand limit
-    Pukey.set_hand_limit(999, "MyMod")
+Pukey.set_hand_limit(999, "MyMod")
 
-    -- Example: bind a hotkey safely on the game thread
-    Pukey.on_key(Key.F10, function()
-        Pukey.log("MyMod", "F10 pressed!")
-    end)
-
-    return true
-end
-
-if not init() then
-    LoopAsync(250, init)
-end
+Pukey.on_key(Key.F10, function()
+    Pukey.log("MyMod", "F10 pressed")
+end)
 ```
 
-### `PukeyAPI` Reference
+### PukeyAPI functions
 
-* `Pukey.register_mod({ id, name, version, author })` — Registers your mod in `_G.PukeyAPI.mods`.
-* `Pukey.set_hand_limit(limit, mod_id)` — Keeps `BaseHandLimit` set to `limit` across rounds/maps.
-* `Pukey.set_property(class_names, prop_name, value, mod_id)` — Safely patches any reflected `UProperty` across candidate classes.
-* `Pukey.on_tick(interval_ms, fn)` — Runs `fn` periodically on the Unreal game thread.
-* `Pukey.on_key(key, fn)` — Registers a hotkey callback on the Unreal game thread.
-* `Pukey.log(mod_id, message)` — Prints a formatted line to `UE4SS.log`.
+- `Pukey.register_mod({ id, name, version, author })`: registers your mod in `Pukey.mods`.
+- `Pukey.set_hand_limit(limit, mod_id)`: keeps `BaseHandLimit` set to `limit` across rounds and maps.
+- `Pukey.set_property(class_names, prop_name, value, mod_id)`: writes a reflected `UProperty` on matching live objects.
+- `Pukey.load_texture(abs_image_path, mod_id)`: imports a PNG/JPG/WebP file as a `UTexture2D` and pins a reference so UE does not garbage-collect it.
+- `Pukey.on_tick(interval_ms, fn, mod_id)`: runs `fn` on the game thread every `interval_ms` and auto-disables after 5 consecutive errors.
+- `Pukey.on_key(key, fn)`: binds a hotkey on the game thread.
+- `Pukey.log(mod_id, message)`: writes a formatted line to `UE4SS.log`.
 
----
+## Known game classes and symbols
 
-## 3. Discovered Game Classes & Symbols
+Core gameplay Blueprints:
+- `BP_Drinker_Player`, `BP_MainGameDirector`
+- `BP_GameMode_MainGame`, `BP_PlayerController_MainGame`
+- `BP_SkillCard`, `BP_SkillCardPlacementHandler`
+- `BP_SkillItem`, `BP_SkillItemPlacementHandler`
+- `BP_DrinkPlacementHandler`, `BP_GrassPlacementHandler`
 
-Confirmed from the game's UE 5.8 binaries and `.utoc` asset index:
+Skill effect Blueprints (`BP_SkillEffect_*`):
+- Cards: `BP_SkillEffect_AddDrawCard`, `BP_SkillEffect_AddDrawCardByAlcoh`, `BP_SkillEffect_ClearCards`
+- Alcohol: `BP_SkillEffect_AddAlcoholMax`, `BP_SkillEffect_AddAlcoholToPlayer`, `BP_SkillEffect_SetCurrentAlcoholPlayer`
+- Coins: `BP_SkillEffect_AddCoin`, `BP_SkillEffect_MultiplyCoin`, `BP_SkillEffect_FixCoinFlipResult`
+- Other: `BP_SkillEffect_CancelFamSkill`, `BP_SkillEffect_Tolerance`
 
-### Core Gameplay Blueprints
-* `BP_Drinker_Player` — Player drinker state
-* `BP_MainGameDirector` — Main game flow & round director
-* `BP_GameMode_MainGame` / `BP_PlayerController_MainGame` — Core mode & controller
-* `BP_SkillCard` / `BP_SkillCardPlacementHandler` — Skill cards & hand placement
-* `BP_SkillItem` / `BP_SkillItemPlacementHandler` — Skill items
-* `BP_DrinkPlacementHandler` / `BP_GrassPlacementHandler` — Table drinks & glasses
+Confirmed C++ properties and functions:
+- Hand limit: `BaseHandLimit`, `GetBaseHandLimit`, `GetHandLimit`, `GetHandLimitBonus`, `Text_HandLimit`
+- Coins: `CurrentCoins`, `MaxCoins`, `GetCoin`, `SetCoin`, `AddCoin`
+- Alcohol: `CurrentAlcohol`, `CurrentAlcoholMax`, `GetAlcohol`, `GetAlcoholMax`, `SetAlcoholMax`, `SetCurrentAlcohol`
 
-### Skill Effect Blueprints (`BP_SkillEffect_*`)
-Examples of card/skill effect classes you can inspect or hook:
-* `BP_SkillEffect_AddDrawCard`, `BP_SkillEffect_AddDrawCardByAlcoh`, `BP_SkillEffect_ClearCards`
-* `BP_SkillEffect_AddAlcoholMax`, `BP_SkillEffect_AddAlcoholToPlayer`, `BP_SkillEffect_SetCurrentAlcoholPlayer`
-* `BP_SkillEffect_AddCoin`, `BP_SkillEffect_MultiplyCoin`, `BP_SkillEffect_FixCoinFlipResult`
-* `BP_SkillEffect_CancelFamSkill`, `BP_SkillEffect_Tolerance`
+## Asset replacement mods
 
-### Confirmed C++ Reflection Symbols
-* `BaseHandLimit` (numeric `UProperty`)
-* `GetBaseHandLimit`, `GetHandLimit`, `GetHandLimitBonus` (`UFunction`s)
-* `Text_HandLimit` (UI text widget)
+The game ships with IoStore containers (`global.ucas`/`.utoc` and `PUKEY_GODDESS_SHOT_TRICK-Windows.pak`/`.utoc`/`.ucas`) and no `.sig` file. Standalone `.pak` files are ignored for cooked assets. Pack replacement textures, flipbooks, audio, materials, or UI as a `.pak` + `.utoc` + `.ucas` triad (with Retoc or UnrealReZen), drop the three files in `mods/05_MyAssets/`, and run `pukey-mm.exe sync`.
 
----
+## Troubleshooting
 
-## 4. Asset Replacement Mods (IoStore `~mods`)
-
-This game uses **UE5 IoStore** (`global.ucas`/`.utoc` + `PUKEY_GODDESS_SHOT_TRICK-Windows.pak`/`.utoc`/`.ucas`) with **no `.sig` file**.
-
-* Standalone `.pak` files are ignored for cooked assets.
-* Pack replacement textures, flipbooks, audio, materials, or UI as an **IoStore triad** (`.pak` + `.utoc` + `.ucas`) using UE 5.8's `IoStore` / **Retoc** / **UnrealReZen**.
-* Put the three files in `mods/05_MyAssetMod/` and run `pukey-mm.exe sync`.
-
----
-
-## 5. Safety & Troubleshooting Rules
-
-1. **Never hook `PlayerController:ClientRestart`:** Known crash path in UE 5.8 Shipping builds (keep UE4SS's `CheatManagerEnablerMod`, `ConsoleCommandsMod`, and `ConsoleEnablerMod` disabled in `mods.txt`).
-2. **Always mutate on the game thread:** Use `Pukey.on_game_thread(...)`, `Pukey.on_tick(...)`, or `Pukey.on_key(...)`.
-3. **Check logs:** UE4SS writes all `print()` output to:
-   `PUKEY_GODDESS_SHOT_TRICK\Binaries\Win64\ue4ss\UE4SS.log`
+- Do not hook `PlayerController:ClientRestart`. Keep UE4SS's `CheatManagerEnablerMod`, `ConsoleCommandsMod`, and `ConsoleEnablerMod` set to `0` in `ue4ss/Mods/mods.txt`.
+- Run all engine mutations on the game thread (`Pukey.on_game_thread`, `Pukey.on_tick`, or `Pukey.on_key`).
+- Check `PUKEY_GODDESS_SHOT_TRICK\Binaries\Win64\ue4ss\UE4SS.log` for Lua output and errors.
