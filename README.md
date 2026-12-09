@@ -1,7 +1,7 @@
-# pukey-mm
+# pukey-modloader
 
-Drop-folder mod loader for **PUKEY GODDESS SHOT TRICK** (Steam / UE 5.8).
-Single Windows `.exe`, no GUI, no Python or runtimes needed.
+Drop-folder mod loader and Lua API for [**PUKEY GODDESS SHOT TRICK**](https://store.steampowered.com/app/4150720/PUKEY_GODDESS_SHOT_TRICK/) (*Drunken Goddess Reflux*, Unreal Engine 5.8).
+Single Windows `.exe` (`pukey-mm.exe`), no GUI, no Python or runtimes needed. Supports IoStore `~mods` (`.pak`/`.utoc`/`.ucas`), `LogicMods`, UE4SS Lua/C++ mods, and `.ini` tweaks.
 
 ## Install
 
