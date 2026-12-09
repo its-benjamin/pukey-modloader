@@ -241,6 +241,55 @@ fn toggle_mod_interactive(mods_dir: &Path) -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
+fn extract_dropped_zips(mods_dir: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    if !mods_dir.is_dir() {
+        return Ok(vec![]);
+    }
+    let mut extracted = Vec::new();
+    for entry in fs::read_dir(mods_dir)?.filter_map(Result::ok) {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let is_zip = path
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(|e| e.eq_ignore_ascii_case("zip"))
+            .unwrap_or(false);
+        if !is_zip {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let dest_dir = mods_dir.join(stem);
+        if dest_dir.exists() {
+            continue;
+        }
+        fs::create_dir_all(&dest_dir)?;
+        let file = fs::File::open(&path)?;
+        let mut archive = zip::ZipArchive::new(file)?;
+        for i in 0..archive.len() {
+            let mut zf = archive.by_index(i)?;
+            let Some(enclosed) = zf.enclosed_name().map(|p| p.to_path_buf()) else {
+                continue; // skip unsafe zip-slip paths
+            };
+            let out_path = dest_dir.join(enclosed);
+            if zf.is_dir() {
+                fs::create_dir_all(&out_path)?;
+            } else {
+                if let Some(parent) = out_path.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                let mut out_file = fs::File::create(&out_path)?;
+                io::copy(&mut zf, &mut out_file)?;
+            }
+        }
+        extracted.push(stem.to_string());
+    }
+    Ok(extracted)
+}
+
 fn execute_command<F, S, D, I>(
     service: &ModHandlerService<F, S, D, I>,
     cwd: &Path,
@@ -270,6 +319,12 @@ where
             } else {
                 cwd.join(mods_dir_arg)
             };
+            if !dry_run {
+                let extracted = extract_dropped_zips(&mods_dir)?;
+                for name in extracted {
+                    println!("Extracted zip mod: {name}");
+                }
+            }
             // Auto-install bundled PukeyAPI.lua into UE4SS shared/ if present
             let bundled_api = cwd.join("pukey_api").join("PukeyAPI.lua");
             let ue4ss_shared = mods_dir

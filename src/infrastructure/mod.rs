@@ -300,3 +300,33 @@ impl IniMerger for ManagedIniMerger {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ini_merger_preserves_user_settings_and_rolls_back() {
+        let dir = std::env::temp_dir().join(format!("pukey_mm_ini_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let ini_path = dir.join("Engine.ini");
+        fs::write(&ini_path, "[User]\nKeepMe=1\n").unwrap();
+
+        let merger = ManagedIniMerger;
+        let mut frags = BTreeMap::new();
+        frags.insert("sharpen".into(), "[SystemSettings]\nr.Tonemapper.Sharpen=0.5".into());
+        merger.apply_fragments(&ini_path, &frags).unwrap();
+
+        let merged = fs::read_to_string(&ini_path).unwrap();
+        assert!(merged.contains("KeepMe=1"));
+        assert!(merged.contains("r.Tonemapper.Sharpen=0.5"));
+
+        merger.rollback(&ini_path).unwrap();
+        let rolled = fs::read_to_string(&ini_path).unwrap();
+        assert!(rolled.contains("KeepMe=1"));
+        assert!(!rolled.contains("r.Tonemapper.Sharpen=0.5"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

@@ -33,6 +33,7 @@ jobs:
           Copy-Item "README.md" "$stage/"
           Copy-Item -Recurse "docs" "$stage/docs"
           Copy-Item -Recurse "pukey_api" "$stage/pukey_api"
+          Copy-Item -Recurse "examples" "$stage/examples"
           Copy-Item -Recurse "mods/02_NoHandLimit" "$stage/mods/02_NoHandLimit"
           Compress-Archive -Path "$stage/*" -DestinationPath "pukey-mm-$tag-win64.zip" -Force
 

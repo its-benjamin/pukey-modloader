@@ -244,3 +244,86 @@ pub fn build_deployment_plan(profile: &GameProfile, mods: &[ModEntry]) -> Deploy
         warnings,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_profile() -> GameProfile {
+        GameProfile {
+            game_name: "PUKEY GODDESS SHOT TRICK".into(),
+            install_dir: r"D:\Games\PUKEY".into(),
+            project_name: "PUKEY_GODDESS_SHOT_TRICK".into(),
+            appdata_config_dir: r"C:\AppData\PUKEY".into(),
+        }
+    }
+
+    #[test]
+    fn prefixes_iostore_triad_and_adds_patch_suffix() {
+        let profile = sample_profile();
+        let mods = vec![ModEntry {
+            id: "hd".into(),
+            name: "HDTextures".into(),
+            mod_type: ModType::PakIostore,
+            source_dir: "mods/HDTextures".into(),
+            enabled: true,
+            load_order: 0,
+            files: vec!["Tex.pak".into(), "Tex.utoc".into(), "Tex.ucas".into()],
+        }];
+        let plan = build_deployment_plan(&profile, &mods);
+        let targets: Vec<&str> = plan.actions.iter().map(|a| a.target_rel_path.as_str()).collect();
+        assert!(targets.contains(&"PUKEY_GODDESS_SHOT_TRICK/Content/Paks/~mods/001_Tex_P.pak"));
+        assert!(targets.contains(&"PUKEY_GODDESS_SHOT_TRICK/Content/Paks/~mods/001_Tex_P.utoc"));
+        assert!(targets.contains(&"PUKEY_GODDESS_SHOT_TRICK/Content/Paks/~mods/001_Tex_P.ucas"));
+        assert!(plan.conflicts.is_empty());
+    }
+
+    #[test]
+    fn detects_conflict_and_higher_load_order_wins() {
+        let profile = sample_profile();
+        let mods = vec![
+            ModEntry {
+                id: "mod_a".into(),
+                name: "SharedMod".into(),
+                mod_type: ModType::Ue4ssLua,
+                source_dir: "mods/a".into(),
+                enabled: true,
+                load_order: 0,
+                files: vec!["Scripts/main.lua".into()],
+            },
+            ModEntry {
+                id: "mod_b".into(),
+                name: "SharedMod".into(),
+                mod_type: ModType::Ue4ssLua,
+                source_dir: "mods/b".into(),
+                enabled: true,
+                load_order: 1,
+                files: vec!["Scripts/main.lua".into()],
+            },
+        ];
+        let plan = build_deployment_plan(&profile, &mods);
+        assert_eq!(plan.conflicts.len(), 1);
+        assert_eq!(plan.conflicts[0].winner_mod_id, "mod_b");
+        assert_eq!(plan.conflicts[0].overridden_mod_ids, vec!["mod_a"]);
+    }
+
+    #[test]
+    fn routes_ue4ss_signatures_cleanly() {
+        let profile = sample_profile();
+        let mods = vec![ModEntry {
+            id: "sigs".into(),
+            name: "CustomSigs".into(),
+            mod_type: ModType::Ue4ssSignatures,
+            source_dir: "mods/sigs".into(),
+            enabled: true,
+            load_order: 0,
+            files: vec!["UE4SS_Signatures/GUObjectArray.lua".into()],
+        }];
+        let plan = build_deployment_plan(&profile, &mods);
+        assert_eq!(plan.actions.len(), 1);
+        assert_eq!(
+            plan.actions[0].target_rel_path,
+            "PUKEY_GODDESS_SHOT_TRICK/Binaries/Win64/ue4ss/UE4SS_Signatures/GUObjectArray.lua"
+        );
+    }
+}
