@@ -129,39 +129,58 @@ r.Tonemapper.Sharpen=0.5
 
 ## 6. Verified game internals
 
-Extracted directly from `PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe` and `PUKEY_GODDESS_SHOT_TRICK-Windows.utoc`.
+Extracted from `PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe` and `PUKEY_GODDESS_SHOT_TRICK-Windows.utoc`.
 
 ### Core Blueprints
-- `BP_Drinker_Player`, `BP_MainGameDirector`
-- `BP_GameMode_MainGame`, `BP_PlayerController_MainGame`
-- `BP_GameMode_Boot`, `BP_PlayerController_Boot`
-- `BP_SkillCard`, `BP_SkillCardPlacementHandler`
-- `BP_SkillItem`, `BP_SkillItemPlacementHandler`
-- `BP_DrinkPlacementHandler`, `BP_GrassPlacementHandler`
-- `BP_Player_Search`, `BP_LookPlayerCamera`, `BP_MainGame_AudioDirector`
 
-### Skill effect Blueprints
-- Cards: `BP_SkillEffect_AddDrawCard`, `BP_SkillEffect_AddDrawCardByAlcoh`, `BP_SkillEffect_ChangeOtherCardRandom`, `BP_SkillEffect_ClearCards`
-- Alcohol: `BP_SkillEffect_AddAlcoholMax`, `BP_SkillEffect_AddAlcoholToPlayer`, `BP_SkillEffect_SetCurrentAlcoholPlayer`, `BP_SkillEffect_GiveDeltaAlcohol`, `BP_SkillEffect_OffsetAlcoholResult`, `BP_SkillEffect_ReduceAlcoholResultRandom`, `BP_SkillEffect_Tolerance`
-- Coins: `BP_SkillEffect_AddCoin`, `BP_SkillEffect_MultiplyCoin`, `BP_SkillEffect_FixCoinFlipResult`, `BP_SkillEffect_RecoverByCoinFlip`
-- Glasses and Fam: `BP_SkillEffect_OpenCenterGlass`, `BP_SkillEffect_OpenGlassAlcohol`, `BP_SkillEffect_RemoveGlass`, `BP_SkillEffect_ReverseGlassSelect`, `BP_SkillEffect_SelectGlassTwice`, `BP_SkillEffect_CancelFamSkill`
+- `BP_Drinker_Player`: holds the player's match state (current alcohol, max alcohol, hand/turn state). Primary target for player stat mods.
+- `BP_MainGameDirector`: coordinates match flow, round transitions, and turn order. Useful for hooking round start/end events.
+- `BP_GameMode_MainGame` and `BP_PlayerController_MainGame`: active game mode and input/controller during a match (paired with `BP_GameMode_Boot` and `BP_PlayerController_Boot` on the title screen).
+- `BP_SkillCard` and `BP_SkillCardPlacementHandler`: individual skill card actors and the handler that lays them out in the player's hand.
+- `BP_SkillItem` and `BP_SkillItemPlacementHandler`: passive/active skill items and their table placement.
+- `BP_DrinkPlacementHandler` and `BP_GrassPlacementHandler`: spawn and position drinks and glasses on the table.
+- `BP_Player_Search` and `BP_LookPlayerCamera`: exploration/bar-mode player actor and camera (used in `LV_Sandbox_SearchMode_Fam`).
+- `BP_MainGame_AudioDirector`: manages match BGM and sound cues.
+
+### Skill effect Blueprints (`BP_SkillEffect_*`)
+
+Each card or skill triggers a dedicated `BP_SkillEffect_*` Blueprint. Hook or inspect these to rebalance existing cards or trigger their effects on demand:
+
+- Card draw and hand manipulation: `BP_SkillEffect_AddDrawCard` (draw extra cards), `BP_SkillEffect_AddDrawCardByAlcoh` (draw scaled by alcohol), `BP_SkillEffect_ChangeOtherCardRandom` (reroll other cards), `BP_SkillEffect_ClearCards` (discard/clear hand).
+- Alcohol rules: `BP_SkillEffect_AddAlcoholMax` (increase max alcohol cap), `BP_SkillEffect_AddAlcoholToPlayer` and `BP_SkillEffect_SetCurrentAlcoholPlayer` (modify current intoxication), `BP_SkillEffect_GiveDeltaAlcohol` and `BP_SkillEffect_OffsetAlcoholResult` (adjust drink potency), `BP_SkillEffect_ReduceAlcoholResultRandom`, `BP_SkillEffect_Tolerance` (alcohol resistance).
+- Coins and coin flips: `BP_SkillEffect_AddCoin`, `BP_SkillEffect_MultiplyCoin`, `BP_SkillEffect_FixCoinFlipResult` (force coin flip outcome), `BP_SkillEffect_RecoverByCoinFlip`.
+- Glasses and Fam skills: `BP_SkillEffect_OpenCenterGlass` and `BP_SkillEffect_OpenGlassAlcohol` (reveal glass contents), `BP_SkillEffect_RemoveGlass`, `BP_SkillEffect_ReverseGlassSelect`, `BP_SkillEffect_SelectGlassTwice`, `BP_SkillEffect_CancelFamSkill` (block Fam's skill).
 
 ### Levels (`LV_*`)
-- Main game: `LV_Sandbox_MainGame`, `LV_Sandbox_MainGame_GamePlay`, `LV_Sandbox_MainGame_Env`, `LV_Sandbox_MainGame_Light_MainGame`, `LV_Sandbox_MainGame_Fog_MainGame`, `LV_Sandbox_MainGame_Prop`, `LV_Sandbox_MainGame_Sequencer`
-- Search / bar: `LV_Sandbox_SearchMode_Fam`, `LV_Sandbox_MainGame_Light_Search`
-- Opening: `LV_Sandbox_Opening_Env`, `LV_Sandbox_Opening_Light`, `LV_Sandbox_Opening_Prop`
+
+The game splits each scene into sublevels for gameplay, lighting, fog, and props:
+
+- Match scene: `LV_Sandbox_MainGame` (persistent level), `LV_Sandbox_MainGame_GamePlay` (match actors), `LV_Sandbox_MainGame_Light_MainGame` and `LV_Sandbox_MainGame_Fog_MainGame` (lighting and fog, which lighting mods target), `LV_Sandbox_MainGame_Env`, `LV_Sandbox_MainGame_Prop`, `LV_Sandbox_MainGame_Sequencer`.
+- Bar / search scene: `LV_Sandbox_SearchMode_Fam` and `LV_Sandbox_MainGame_Light_Search`.
+- Opening scene: `LV_Sandbox_Opening_Env`, `LV_Sandbox_Opening_Light`, `LV_Sandbox_Opening_Prop`.
 
 ### DataTables (`DT_*`) and DataAssets (`DA_*`)
-- DataTables: `DT_PlayerLevelStatus`, `DT_StaffRoll`, `DT_StaffRoll_Ending`, `DT_TargetPreset_Interact`
-- DataAssets: `DA_FamSkillItem_0001` through `DA_FamSkillItem_0019`
+
+These are cooked data assets you can inspect in FModel and override via an IoStore `.pak`/`.utoc`/`.ucas` mod:
+
+- `DT_PlayerLevelStatus`: table defining player progression/level stats.
+- `DT_TargetPreset_Interact`: interaction target presets.
+- `DT_StaffRoll` and `DT_StaffRoll_Ending`: credits tables.
+- `DA_FamSkillItem_0001` through `DA_FamSkillItem_0019`: data assets defining Fam's skill items and their parameters.
 
 ### Media players (`MP_*`)
-- `MP_Boot_Fam`, `MP_Comic_Movie`, `MP_EventScript`, `MP_Logo`, `MP_MainGame_Fam_00`, `MP_MainGame_Fam_01`, `MP_MainGame_Runskill`
+
+In-game animations and cutscenes use Unreal Media Players backed by `.mp4` `FileMediaSource` assets:
+
+- `MP_MainGame_Fam_00` and `MP_MainGame_Fam_01`: Fam's table animations during matches.
+- `MP_MainGame_Runskill`: skill activation cut-in videos.
+- `MP_Boot_Fam`, `MP_Comic_Movie`, `MP_EventScript`, `MP_Logo`: boot, comic, event, and logo video players.
 
 ### Confirmed C++ properties and functions
-- Hand limit: `BaseHandLimit`, `GetBaseHandLimit`, `GetHandLimit`, `GetHandLimitBonus`, `Text_HandLimit`
-- Coins: `CurrentCoins`, `MaxCoins`, `GetCoin`, `SetCoin`, `AddCoin`, `AddCoinAmount`, `GetRoundCoinGainedMultiplier`, `GetTrickUseCoinCost`
-- Alcohol: `CurrentAlcohol`, `CurrentAlcoholMax`, `MaxAlcoholMax`, `PlayerAlcohol`, `GetAlcohol`, `GetAlcoholMax`, `GetAlcoholPercent`, `GetBaseAlcoholMax`, `SetAlcoholMax`, `SetCurrentAlcohol`, `AddAlcoholMax`, `AddCurrentAlcohol`
+
+- Hand limit: `BaseHandLimit` sets the base cap; `GetHandLimit` returns the effective cap (`GetBaseHandLimit` + `GetHandLimitBonus`); `Text_HandLimit` is the HUD label showing it.
+- Coins: `CurrentCoins` and `MaxCoins` store the player's coins; `GetCoin`, `SetCoin`, and `AddCoin` read or mutate them; `GetRoundCoinGainedMultiplier` and `GetTrickUseCoinCost` control round payouts and trick costs.
+- Alcohol: `CurrentAlcohol`, `CurrentAlcoholMax`, `MaxAlcoholMax`, and `PlayerAlcohol` track intoxication; `GetAlcohol`, `GetAlcoholMax`, `GetAlcoholPercent`, `GetBaseAlcoholMax`, `SetAlcoholMax`, `SetCurrentAlcohol`, `AddAlcoholMax`, and `AddCurrentAlcohol` read or modify them.
 
 ## 7. Debugging and game updates
 
