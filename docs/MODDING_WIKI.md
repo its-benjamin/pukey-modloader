@@ -122,7 +122,12 @@ r.Tonemapper.Sharpen=0.5
 - `Pukey.on_tick(interval_ms, fn, mod_id)`: runs `fn` periodically on the game thread and auto-disables after 5 consecutive errors.
 - `Pukey.on_key(key, fn)`: binds a hotkey on the game thread.
 - `Pukey.set_property(class_names, prop_name, value, mod_id)`: updates a reflected `UProperty` on valid live instances.
-- `Pukey.set_hand_limit(limit, mod_id)`: keeps `BaseHandLimit` set to `limit`.
+- `Pukey.get_property(class_names, prop_name)` and `Pukey.find_first(class_names)`: reads a reflected `UProperty` or returns the first valid live object.
+- `Pukey.hook_function(ufunc_path, callback, mod_id)`: safely registers a `RegisterHook` callback with error isolation.
+- `Pukey.get_hand_limit()` and `Pukey.set_hand_limit(limit, mod_id)`: reads or locks `BaseHandLimit`.
+- `Pukey.get_coins()`, `Pukey.set_coins(n, mod_id)`, `Pukey.add_coins(delta, mod_id)`: reads or updates `CurrentCoins`.
+- `Pukey.get_alcohol()`, `Pukey.set_alcohol(n, mod_id)`, `Pukey.get_alcohol_max()`, `Pukey.set_alcohol_max(n, mod_id)`: reads or updates alcohol values.
+- `Pukey.get_lp()`, `Pukey.set_lp(n, mod_id)`, `Pukey.get_max_lp()`, `Pukey.set_max_lp(n, mod_id)`: reads or updates player LP.
 - `Pukey.load_texture(abs_image_path, mod_id)`: imports a PNG/JPG/WebP file as a `UTexture2D` and pins it against GC.
 - `Pukey.reset_cache()`: clears log deduplication state.
 - `Pukey.log(mod_id, message)`: prints a tagged line to `UE4SS.log`.

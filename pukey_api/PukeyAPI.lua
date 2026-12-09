@@ -155,5 +155,109 @@ function PukeyAPI.reset_cache()
     PukeyAPI._patched_cache = {}
 end
 
+--- Return the first valid live object matching any class in `class_names`.
+function PukeyAPI.find_first(class_names)
+    for _, cls in ipairs(class_names) do
+        local ok, objs = pcall(FindAllOf, cls)
+        if ok and objs then
+            for _, obj in ipairs(objs) do
+                if obj and obj:IsValid() then
+                    return obj
+                end
+            end
+        end
+    end
+    return nil
+end
+
+--- Read a numeric property from the first valid object that exposes it.
+function PukeyAPI.get_property(class_names, prop_name)
+    for _, cls in ipairs(class_names) do
+        local ok, objs = pcall(FindAllOf, cls)
+        if ok and objs then
+            for _, obj in ipairs(objs) do
+                if obj and obj:IsValid() then
+                    local ok_v, val = pcall(function() return obj[prop_name] end)
+                    if ok_v and val ~= nil then
+                        return val
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+--- Safely register a UE4SS UFunction hook without crashing if the symbol is missing.
+function PukeyAPI.hook_function(ufunc_path, callback, mod_id)
+    local ok, err = pcall(function()
+        RegisterHook(ufunc_path, function(self, ...)
+            local cb_ok, cb_err = pcall(callback, self, ...)
+            if not cb_ok then
+                PukeyAPI.log(mod_id or "PukeyAPI", "Hook error in " .. ufunc_path .. ": " .. tostring(cb_err))
+            end
+        end)
+    end)
+    if not ok then
+        PukeyAPI.log(mod_id or "PukeyAPI", "Could not hook " .. ufunc_path .. ": " .. tostring(err))
+        return false
+    end
+    PukeyAPI.log(mod_id or "PukeyAPI", "Hooked " .. ufunc_path)
+    return true
+end
+
+-- High-level player stat helpers
+function PukeyAPI.get_hand_limit()
+    return PukeyAPI.get_property(DEFAULT_HAND_CLASSES, "BaseHandLimit")
+end
+
+function PukeyAPI.get_coins()
+    return PukeyAPI.get_property(DEFAULT_HAND_CLASSES, "CurrentCoins")
+end
+
+function PukeyAPI.set_coins(amount, mod_id)
+    return PukeyAPI.set_property(DEFAULT_HAND_CLASSES, "CurrentCoins", amount, mod_id)
+end
+
+function PukeyAPI.add_coins(delta, mod_id)
+    local cur = PukeyAPI.get_coins()
+    if type(cur) == "number" then
+        return PukeyAPI.set_coins(cur + delta, mod_id)
+    end
+    return 0
+end
+
+function PukeyAPI.get_alcohol()
+    return PukeyAPI.get_property(DEFAULT_HAND_CLASSES, "CurrentAlcohol")
+end
+
+function PukeyAPI.set_alcohol(amount, mod_id)
+    return PukeyAPI.set_property(DEFAULT_HAND_CLASSES, "CurrentAlcohol", amount, mod_id)
+end
+
+function PukeyAPI.get_alcohol_max()
+    return PukeyAPI.get_property(DEFAULT_HAND_CLASSES, "CurrentAlcoholMax")
+end
+
+function PukeyAPI.set_alcohol_max(amount, mod_id)
+    return PukeyAPI.set_property(DEFAULT_HAND_CLASSES, "CurrentAlcoholMax", amount, mod_id)
+end
+
+function PukeyAPI.get_lp()
+    return PukeyAPI.get_property(DEFAULT_HAND_CLASSES, "CurrentLP")
+end
+
+function PukeyAPI.set_lp(amount, mod_id)
+    return PukeyAPI.set_property(DEFAULT_HAND_CLASSES, "CurrentLP", amount, mod_id)
+end
+
+function PukeyAPI.get_max_lp()
+    return PukeyAPI.get_property(DEFAULT_HAND_CLASSES, "CurrentMaxLP")
+end
+
+function PukeyAPI.set_max_lp(amount, mod_id)
+    return PukeyAPI.set_property(DEFAULT_HAND_CLASSES, "CurrentMaxLP", amount, mod_id)
+end
+
 _G.PukeyAPI = PukeyAPI
 return PukeyAPI
